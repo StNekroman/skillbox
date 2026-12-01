@@ -19,7 +19,7 @@ copy through `${CLAUDE_SKILL_DIR}`; `../hooks/hooks.json` runs the source throug
 | `fork-at.js` | Resolves a cut point and opens a window at once; in that window, creates the child with one headless turn and resumes it |
 | `fork-tree.js` | Renders the fork tree; interactive picker when run from a TTY |
 | `lib/fork-graph.js` | Shared: transcript reading, edge collection, session metadata, terminal launching |
-| `doc-check/doc-check.js` | Doc checks and repairs, for SDDs and knowledge-base pages — `check`, `fix`, `migrate`, `lint`, `refs`, `next`, `index` — the ADR index, the skills' block in the agent instructions, `instructions`, the Stop hook, `hook`, and the start-of-turn hook, `index-hook`. Disk and git work only |
+| `doc-check/doc-check.js` | Doc checks and repairs, for SDDs and knowledge-base pages — `check`, `fix`, `migrate`, `lint`, `refs`, `next`, `index` — the ADR index and a new record's number, `next ADR`, the skills' block in the agent instructions, `instructions`, the Stop hook, `hook`, and the start-of-turn hook, `index-hook`. Disk and git work only |
 | `doc-check/lib/doc-model.js` | The doc model, pure: the doc types, parsing a doc, the rules, the mechanical repairs, finding references and links, the content leads, the store index's text, an ADR's title and status |
 | `doc-check/references/` | What `to-sdd` and `to-kb` share word for word: the format, the configuration and its init, the agent-instructions block |
 | `test/` | Unit and end-to-end tests for all of the above, run with Node's built-in runner |
@@ -250,6 +250,13 @@ level-1 heading, or the title in its front matter, then its status: from front m
 text. Records follow the repository's own template and are cited by path, so ADRs are not a type in
 `TYPES`: no rule applies to them and the index lists no sections. The reference scans still read
 them, like any file, for citations of SDD and knowledge-base sections.
+
+`next ADR` prints the number a new record takes, alone, since the prefix and padding follow the
+repository's own records. Under `adr.numbering` `"history"`, the default, it is one higher than any
+record has had on disk or under any name git has seen directly in `adrRoot` on any branch. The
+commit that added a record lists its first name, so a deleted record counts, and so does the old
+number of a renumbered one, whether or not the change is committed. Under `"directory"` only
+the files on disk count. Either way the agent gets one line, not git's output.
 
 **The start-of-turn hook never stands in the way.** `index-hook` reads `cwd` — Cursor's own
 `beforeSubmitPrompt`, `workspace_roots` — prints nothing, so it adds nothing to the agent's

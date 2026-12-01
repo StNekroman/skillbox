@@ -19,6 +19,8 @@
 //                               the KB sections that link them
 //   refs --to ID[§x.y]          everything that cites that doc or section
 //   next [PREFIX]               the id a new doc takes
+//   next ADR                    the number a new record takes, as adr.numbering in the config
+//                               counts it: "history" (the default) or "directory"
 //   index                       rewrite each store's index file, <section>.index in the config —
 //                               the ADRs' adr.index too — where it no longer matches the docs
 //   instructions [FILE ...]     bring the skills' block in CLAUDE.md, .claude/CLAUDE.md and
@@ -120,6 +122,8 @@ function loadConfig(root) {
     rootAbs: adrAt.abs,
     template: template ? template.rel : null,
     index: indexConfig(root, D.ADR, adrAt.rel, section(D.ADR).index, adrRel),
+    // As written: only `next ADR` reads it, and it is the one to reject a bad value.
+    numbering: section(D.ADR).numbering,
   };
   return { root, kinds, adr, glossary: pathAt('glossary') };
 }
@@ -391,7 +395,7 @@ const indexFiles = (cfg) => new Set(indexPlan(cfg).map((f) => f.rel));
 
 // Every record directly in paths.adrRoot, by number: each file named like one but the template
 // paths.adrTemplate names. [] without the root, or before it exists.
-function loadAdrs(cfg) {
+function adrFiles(cfg) {
   const a = cfg.adr;
   if (!a || !fs.existsSync(a.rootAbs)) return [];
   const out = [];
@@ -400,10 +404,13 @@ function loadAdrs(cfg) {
     if (num === null) continue;
     const abs = path.join(a.rootAbs, e.name);
     if (rel(cfg.root, abs) === a.template) continue;
-    out.push({ name: e.name, abs, num, lines: D.splitLines(fs.readFileSync(abs, 'utf8')).lines });
+    out.push({ name: e.name, abs, num });
   }
   return out.sort((x, y) => x.num - y.num || x.name.localeCompare(y.name));
 }
+
+// The records with their text, for the index.
+const loadAdrs = (cfg) => adrFiles(cfg).map((f) => ({ ...f, lines: D.splitLines(fs.readFileSync(f.abs, 'utf8')).lines }));
 
 // A link from an index file to a doc: its README.md, or the file itself for a single-file doc or
 // a record. Parentheses are escaped: a name may hold them, and the link would end at the first )
@@ -1028,15 +1035,51 @@ function cmdIndex(cfg) {
   return 0;
 }
 
+const ADR_NUMBERING = ['history', 'directory'];
+
+// The number a new record takes, alone: the file name's prefix and padding follow the records
+// already in the directory. Under adr.numbering "history", the default, it is one more than the
+// highest number any record has had — on disk, or under any name git has seen directly in
+// paths.adrRoot on any branch, so a deleted record and a renumbered record's old name both count.
+// Under "directory" it is one more than the highest on disk now, and a number freed by a deletion
+// or a renumbering is taken again.
+function nextAdr(cfg) {
+  const a = cfg.adr;
+  if (!a) fail(`${CONFIG_NAME} has no paths.${D.ADR.rootKey}; the ${D.ADR.skill} skill's init sets it`);
+  const numbering = a.numbering === undefined ? 'history' : a.numbering;
+  if (!ADR_NUMBERING.includes(numbering)) {
+    fail(`adr.numbering in ${CONFIG_NAME} takes ${either(ADR_NUMBERING.map((m) => JSON.stringify(m)))}, not ${JSON.stringify(a.numbering)}`);
+  }
+  let max = 0;
+  for (const f of adrFiles(cfg)) max = Math.max(max, f.num);
+  if (numbering === 'history') {
+    const dir = a.rootRel || '.';
+    // The commit that added a record lists it by its first name, so a renumbered record's old
+    // number counts without rename detection, which --no-renames spares git. --relative gives
+    // paths from cfg.root, as rootRel is; -z keeps an unusual name unquoted.
+    const log = git(cfg.root, ['log', '--all', '--no-renames', '--relative', '--format=', '--name-only', '-z', '--', dir]);
+    for (const entry of (log || '').split('\0')) {
+      const p = entry.replace(/^\n+/, '');
+      if (!p || path.posix.dirname(p) !== dir || p === a.template) continue;
+      const num = D.adrNumber(path.posix.basename(p));
+      if (num !== null) max = Math.max(max, num);
+    }
+  }
+  console.log(String(max + 1));
+  return 0;
+}
+
 // One more than the highest number any doc of the type has had: on disk, or anywhere in git
 // history on any branch, deleted ones included. A number is never reused, because something may
-// still cite it. The type is the one prefix given, or the only one configured.
+// still cite it. The type is the one prefix given, or the only one configured. `next ADR` is
+// nextAdr's.
 function cmdNext(cfg, args) {
+  if (args.length === 1 && String(args[0]).toUpperCase() === 'ADR') return nextAdr(cfg);
   requireRoots(cfg);
   let kind;
   if (args.length) {
     const t = D.typeOf(String(args[0]).toUpperCase());
-    if (!t || args.length > 1) fail(`next takes one of ${either(D.TYPES.map((x) => x.prefix))}`);
+    if (!t || args.length > 1) fail(`next takes one of ${either([...D.TYPES.map((x) => x.prefix), 'ADR'])}`);
     kind = kindOf(cfg, t.prefix);
     if (!kind) fail(`${CONFIG_NAME} has no paths.${t.rootKey}; the ${t.skill} skill's init sets it`);
   } else if (cfg.kinds.length === 1) {

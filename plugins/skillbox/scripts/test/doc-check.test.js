@@ -554,6 +554,77 @@ describe('next', () => {
   });
 });
 
+describe('next ADR', () => {
+  const ADR_CONFIG = (adr = {}) => ({ version: 1, paths: { adrRoot: 'docs/adr', adrTemplate: 'docs/adr/ADR-0-blank.md' }, adr });
+  // ADR-1 … ADR-n in docs/adr, each with its own text, so git never pairs two of them as a rename.
+  const records = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`docs/adr/ADR-${i + 1}-r${i + 1}.md`, [`# Record ${i + 1}`, '', `Body ${i + 1}.`]]));
+  const next = (root, ...args) => {
+    const r = run(root, ['next', ...args]);
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout;
+  };
+
+  test('by default, counts every name git has seen: deleted records and the old names of renumbered ones', needsGit, (t) => {
+    const root = repo(t, records(6), { config: ADR_CONFIG() });
+    // Delete 1 and 2, then renumber 3–6 down to 1–4, as a cleanup would.
+    for (const i of [1, 2]) git(root, ['rm', '-q', `docs/adr/ADR-${i}-r${i}.md`]);
+    for (const i of [3, 4, 5, 6]) git(root, ['mv', `docs/adr/ADR-${i}-r${i}.md`, `docs/adr/ADR-${i - 2}-r${i}.md`]);
+    commit(root, 'delete and renumber');
+    assert.equal(next(root, 'ADR'), '7\n');
+    assert.equal(next(root, 'adr'), '7\n');
+  });
+
+  test('history counts a deletion not yet committed, and one made on another branch', needsGit, (t) => {
+    const root = repo(t, records(2), { config: ADR_CONFIG() });
+    fs.rmSync(path.join(root, 'docs/adr/ADR-2-r2.md'));
+    assert.equal(next(root, 'ADR'), '3\n');
+    git(root, ['checkout', '-q', '-b', 'side']);
+    write(root, { 'docs/adr/ADR-9-side.md': ['# Side'] });
+    commit(root, 'side record');
+    git(root, ['checkout', '-q', '-']);
+    assert.equal(next(root, 'ADR'), '10\n');
+  });
+
+  test('history counts only records directly in adrRoot, and never the template', needsGit, (t) => {
+    const root = repo(
+      t,
+      {
+        ...records(2),
+        'docs/adr/ADR-0-blank.md': ['# Template'],
+        'docs/adr/ADR-0000-template.md': ['# Template'],
+        'docs/adr/old/ADR-40-nested.md': ['# Nested'],
+        'docs/other/ADR-50-elsewhere.md': ['# Elsewhere'],
+        'docs/adr/index.generated.md': ['# ADR index'],
+      },
+      { config: ADR_CONFIG() },
+    );
+    assert.equal(next(root, 'ADR'), '3\n');
+  });
+
+  test('"directory" takes the highest number on disk now, reusing numbers freed in history', needsGit, (t) => {
+    const root = repo(t, records(6), { config: ADR_CONFIG({ numbering: 'directory' }) });
+    for (const i of [4, 5, 6]) git(root, ['rm', '-q', `docs/adr/ADR-${i}-r${i}.md`]);
+    commit(root, 'delete three');
+    assert.equal(next(root, 'ADR'), '4\n');
+  });
+
+  test('an empty or missing directory starts at 1; without git, history is what is on disk', (t) => {
+    assert.equal(next(repo(t, {}, { config: ADR_CONFIG(), useGit: false }), 'ADR'), '1\n');
+    assert.equal(next(repo(t, records(3), { config: ADR_CONFIG(), useGit: false }), 'ADR'), '4\n');
+  });
+
+  test('an ADR-only config needs no SDD or KB root; a bad numbering or no adrRoot is an error', (t) => {
+    const bad = run(repo(t, {}, { config: ADR_CONFIG({ numbering: 'latest' }), useGit: false }), ['next', 'ADR']);
+    assert.equal(bad.status, 1);
+    assert.match(bad.stderr, /adr\.numbering in \.skillbox\/tickets\.json takes "history" or "directory", not "latest"/);
+    const none = run(repo(t, {}, { useGit: false }), ['next', 'ADR']);
+    assert.equal(none.status, 1);
+    assert.match(none.stderr, /has no paths\.adrRoot; the to-adr skill's init sets it/);
+    const typo = run(repo(t, {}, { useGit: false }), ['next', 'ADRS']);
+    assert.match(typo.stderr, /next takes one of SDD, KBDOC or ADR/);
+  });
+});
+
 describe('knowledge-base pages (KBDOC)', () => {
   const BOTH = { version: 1, paths: { sddRoot: 'docs/sdd', kbRoot: 'docs/kb' }, sdd: { maxChars: 2500 }, kb: { maxChars: 2500 } };
   const KB_ONLY = { version: 1, paths: { kbRoot: 'docs/kb' }, kb: { maxChars: 2500 } };

@@ -25,7 +25,8 @@ question.
     "docRoots": ["devdoc/architecture-decisions", "devdoc/kb", "devdoc/sdd", "devdoc/specs", "devdoc/tech"]
   },
   "adr": {
-    "index": { "path": "devdoc/architecture-decisions/index.generated.md" }
+    "index": { "path": "devdoc/architecture-decisions/index.generated.md" },
+    "numbering": "history"
   }
 }
 ```
@@ -35,6 +36,7 @@ question.
 | `paths.adrRoot` | Where architecture decision records live, relative to the repository root |
 | `paths.adrTemplate` | Optional. A markdown file in the repository whose skeleton this skill copies instead of its built-in template. Omit the key to use the built-in |
 | `adr.index` | The ADR index: one file listing every record, its title linking the file, then its status. It takes only `path`, which defaults to `<adrRoot>/index.generated.md`. Without the key there is no index |
+| `adr.numbering` | Optional. How `scripts/doc-check.js next ADR` picks a new record's number. `"history"`, the default: one higher than any record has ever had, on disk or in git history on any branch, so a deleted or renumbered record's number is never taken again. `"directory"`: one higher than the highest number in `adrRoot` now, so numbers freed by deleting or renumbering records are reused — for a repository that renumbers its records, or cites them only by path |
 | `paths.docRoots` | Directories searched for inbound references to a ticket draft when it is pushed to a tracker. This skill only adds `adrRoot` to it |
 | `jira.site` | Optional. Site URL, used to write `<site>/browse/<KEY>` links |
 
@@ -97,6 +99,12 @@ and `AGENTS.md`: it runs from a line starting `<!-- skillbox:begin` to `<!-- ski
   every future session in the repository, so never write without the yes.
 - **No file holds it.** Leave the files alone, and say in the report that the ADR index is read by
   agents once the `to-sdd` or `to-kb` init has added its block.
+
+### `adr.numbering`
+
+Leave the key out without asking: `"history"` is right unless the team renumbers its records.
+Mention in the one-line report that the key exists, and that `"directory"` makes new records
+continue from the highest number on disk.
 
 ### `jira.site`
 

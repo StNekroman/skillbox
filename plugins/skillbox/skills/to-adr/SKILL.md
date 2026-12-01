@@ -2,7 +2,7 @@
 name: to-adr
 description: Record the architecture decisions settled in the current conversation as ADR markdown files under the repository’s ADR directory — the decision, the alternatives weighed, why each lost, and the consequences. Shows a few-line summary of each first and writes only on the user’s yes; shows nothing when the conversation settled nothing architecturally significant. Use when the conversation settled how the system is built — where data lives, how components talk, what may depend on what, a contract others rely on; do not use for visual, UI or copy choices, naming, tunable values, bug fixes, tickets, specs or meeting notes.
 metadata:
-  prompt-version: "2026-11-25.1"
+  prompt-version: "2026-12-01.1"
 ---
 
 # Record an Architecture Decision
@@ -107,7 +107,7 @@ Then stop: run no init and write no file in the turn that shows the summary.
 
 ## Configuration
 
-Read `.skillbox/tickets.json` under the repository root. It supplies `paths.adrRoot`, the optional `paths.adrTemplate`, `adr.index` for the ADR index, and `jira.site` for citing issues. Before the summary, only read it, and only when it exists; everything below, the init included, waits for a yes.
+Read `.skillbox/tickets.json` under the repository root. It supplies `paths.adrRoot`, the optional `paths.adrTemplate`, `adr.index` for the ADR index, the optional `adr.numbering` that the script reads, and `jira.site` for citing issues. Before the summary, only read it, and only when it exists; everything below, the init included, waits for a yes.
 
 If the file is missing, or it has no `paths.adrRoot` or no `adr.index`, run the init in [the configuration reference](references/config.md), then carry on with the request. If `paths.adrTemplate` is set but the file it names does not exist, stop and ask — never fall back to the built-in template in silence.
 
@@ -195,7 +195,13 @@ Write to `<adrRoot>/<name>.md`, creating the directory if it does not exist. Pic
 2. **The directory already names its records by one pattern** — `0007-use-cas.md`, `adr-007-use-cas.md`. Follow its prefix and number format. The slug still follows the rule below, even where older records have long ones.
 3. **Otherwise** `ADR-<n>-<slug>.md`.
 
-`<n>` is one more than the highest number any record in the directory has ever had. Count deleted records too — `git log --format= --name-only --diff-filter=D -- <adrRoot>` lists them. A number is never reused, because another document may cite it.
+`<n>` comes from the script, which prints the number alone; never work it out by hand or from `git log`. Run it from the repository root, right before writing the file, and again before each further record, since the record just written counts:
+
+```bash
+node "${CLAUDE_SKILL_DIR}/scripts/doc-check.js" next ADR
+```
+
+It counts as `adr.numbering` in the configuration says. Under `history`, the default, the number is one higher than any record has ever had, deleted and renumbered records included, so a number is never reused while another document may cite it. Under `directory`, it is one higher than the highest number on disk now. Pad it to the directory's format: `7` becomes `0007` beside `0006-…`.
 
 The title names the chosen approach and what it is for: "Content-addressable storage for file management", not "File storage". The ADR index lists each record by its title and status alone, and an agent about to make a design choice picks the records to open from it. A title that names only the topic makes it open the file to learn the decision, or skip a record it should have read.
 

@@ -17,6 +17,12 @@ the title as a sentence; the title inside the file, which the index lists, says 
 directory that already names its records another way — `0007-use-cas.md`, say — keeps its own
 prefix and numbering, but not long slugs.
 
+The number comes from the script, `doc-check.js next ADR`, so the agent spends no tokens reading
+git history. By default it is one higher than any record has ever had, deleted and renumbered
+ones included: a number is never reused, since another document may still cite it. A repository
+that renumbers its records after deleting some can set `adr.numbering` to `"directory"` in the
+config, and new records then continue from the highest number on disk.
+
 The shape comes from, in order: the repository's own template at `paths.adrTemplate`, the records
 already in the directory, or the built-in [template](references/adr-template.md). The built-in has
 `Problem`, `Decision`, `Alternatives considered`, `Consequences` and `Revisit when`, under a field
@@ -108,9 +114,9 @@ implements the decision, the draft's `References` gains a link to the record.
 
 | | |
 |---|---|
-| Config | `paths.adrRoot` and `adr.index`; optionally `paths.adrTemplate`, and `jira.site` when a record cites an issue |
+| Config | `paths.adrRoot` and `adr.index`; optionally `paths.adrTemplate`, `adr.numbering`, and `jira.site` when a record cites an issue |
 | Atlassian MCP | Optional; it arrives with the `skillbox-jira` addon. Used only to verify a cited issue key and read its summary |
-| Tools | Read, grep, `git log`, and the script, for the index and the agent block. It never runs builds or tests |
+| Tools | Read, grep, and the script, for a new record's number, the index and the agent block. It never runs builds or tests |
 
 ## Superseding
 
@@ -126,4 +132,4 @@ that says what it supersedes, and the old record's status becomes `Superseded` w
 | `references/adr-template.md` | the built-in template, used when the repository sets none; each section documents itself |
 | `references/config.md` | the keys of `.skillbox/tickets.json` this skill reads, and the init that fills them |
 | `references/instructions-block.md` | the agent block's template, which the script reads; written by `npm run sync` |
-| `scripts/` | `doc-check.js`, the plugin's doc checker, here for `index` and `instructions`; written by `npm run sync` from the plugin's [`scripts/doc-check/`](../../scripts/doc-check/) |
+| `scripts/` | `doc-check.js`, the plugin's doc checker, here for `next ADR`, `index` and `instructions`; written by `npm run sync` from the plugin's [`scripts/doc-check/`](../../scripts/doc-check/) |
