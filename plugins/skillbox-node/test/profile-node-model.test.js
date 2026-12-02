@@ -8,8 +8,7 @@ const os = require('os');
 const path = require('path');
 const { pathToFileURL } = require('url');
 
-const { SKILL_SCRIPTS, profileOf, encodeMappings } = require('./profile-node-helpers');
-const { tempRoot } = require('./helpers');
+const { SKILL_SCRIPTS, profileOf, encodeMappings, tempRoot } = require('./profile-node-helpers');
 
 const SM = require(path.join(SKILL_SCRIPTS, 'lib', 'source-map'));
 const M = require(path.join(SKILL_SCRIPTS, 'lib', 'profile-model'));

@@ -1,0 +1,17 @@
+{
+  "name": "skillbox-node",
+  "version": "1.0.0",
+  "description": "Node.js addon for the skillbox family. Find where a slow Node.js path spends its time: record a CPU profile of a running process through its inspector port while a workload runs, decide first whether the path is slow on CPU at all or waiting on I/O, then read where the busy time goes, mapped back to source. Needs only Node 22 or newer, and nothing from the core.",
+  "author": {
+    "name": "Roman Nefedov",
+    "email": "stnekroman@gmail.com"
+  },
+  "license": "0BSD",
+  "keywords": [
+    "nodejs",
+    "profiling",
+    "performance",
+    "cpu-profile",
+    "inspector"
+  ]
+}

@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "skillbox",
-  "description": "Personal Claude Code extensions: a dependency-free core, plus addons for tools that need an MCP server.",
+  "description": "Personal Claude Code extensions: a dependency-free core, plus addons for tools that need an MCP server or help on only one stack.",
   "owner": {
     "name": "Roman Nefedov",
     "email": "stnekroman@gmail.com"
@@ -9,7 +9,7 @@
   "plugins": [
     {
       "name": "skillbox",
-      "description": "Core: fork a conversation at a chosen point, navigate the fork tree, draft tickets and ADRs as markdown, implement a ticket, take open questions one at a time, prototype a page as switchable UI variants, keep a glossary of domain terms, keep SDDs true as the code changes and a knowledge base beside them, profile a slow Node.js path.",
+      "description": "Core: fork a conversation at a chosen point, navigate the fork tree, draft tickets and ADRs as markdown, implement a ticket, take open questions one at a time, prototype a page as switchable UI variants, keep a glossary of domain terms, keep SDDs true as the code changes and a knowledge base beside them.",
       "author": { "name": "Roman Nefedov" },
       "category": "productivity",
       "source": "./plugins/skillbox"
@@ -20,6 +20,13 @@
       "author": { "name": "Roman Nefedov" },
       "category": "workflow",
       "source": "./plugins/skillbox-jira"
+    },
+    {
+      "name": "skillbox-node",
+      "description": "Node.js addon: find where a slow Node.js path spends its time, through a CPU profile recorded over the inspector port.",
+      "author": { "name": "Roman Nefedov" },
+      "category": "development",
+      "source": "./plugins/skillbox-node"
     }
   ]
 }

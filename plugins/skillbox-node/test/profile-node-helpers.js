@@ -1,10 +1,19 @@
 // Fixtures for the profile-node skill's tests: synthetic CPU profiles and
 // source maps, built from what a test means rather than written out by hand.
 
+const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
 
-const SKILL_SCRIPTS = path.join(__dirname, '..', '..', 'skills', 'profile-node', 'scripts');
+const SKILL_SCRIPTS = path.join(__dirname, '..', 'skills', 'profile-node', 'scripts');
+
+// A throwaway directory, removed when the test ends.
+function tempRoot(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'skillbox-node-test-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+  return root;
+}
 
 // A .cpuprofile from a call tree and samples. A tree node is
 // { name, url, line, col, tag, ticks, children }; line and col are 0-based and
@@ -115,4 +124,4 @@ function startTarget(t, code, { host = '127.0.0.1', flags = [] } = {}) {
   });
 }
 
-module.exports = { SKILL_SCRIPTS, profileOf, encodeMappings, runScript, startTarget };
+module.exports = { SKILL_SCRIPTS, tempRoot, profileOf, encodeMappings, runScript, startTarget };

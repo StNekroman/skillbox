@@ -68,8 +68,8 @@ for a flame chart.
 | `scripts/lib/report.js` | Pure: the markdown |
 | `scripts/lib/source-map.js` | Source-map lookup with no dependencies |
 
-They need nothing but Node, and no install. The tests live with the plugin's other tests, in
-`scripts/test/profile-node-*.test.js`.
+They need nothing but Node, and no install. The tests live outside the skill folder, in the
+plugin's [`test/`](../../test/) as `profile-node-*.test.js`.
 
 ## Limits
 

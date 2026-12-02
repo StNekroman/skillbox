@@ -8,8 +8,7 @@ const fs = require('fs');
 const net = require('net');
 const path = require('path');
 
-const { profileOf, runScript, startTarget } = require('./profile-node-helpers');
-const { tempRoot } = require('./helpers');
+const { profileOf, runScript, startTarget, tempRoot } = require('./profile-node-helpers');
 
 const needsWebSocket = { skip: typeof WebSocket !== 'function' && 'recording needs Node 22 or newer' };
 

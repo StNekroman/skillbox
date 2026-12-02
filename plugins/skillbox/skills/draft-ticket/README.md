@@ -12,6 +12,16 @@ One markdown file per deliverable, under `paths.draftRoot` from
 [the repository config](references/config.md), named `<type>-<slug>.md` — or `<KEY>.md` once the
 ticket has a tracker id.
 
+When one request writes a chain of tickets that block one another, each ticket in the chain carries
+its implementation order in front of its name: `1-<type>-<slug>.md`, `2-…`. The numbers are a sequence
+within that one batch, so they are given only when the target directory holds no numbered tickets
+yet, so that two unrelated sequences never share a directory. When the directory is already numbered,
+the skill offers to put the batch in a subdirectory of its own, where it can be numbered. If the user
+says no, the batch is written there without numbers. A later ticket that blocks or waits on a
+numbered one joins its sequence where it belongs: at the end as the next number, or between two
+tickets as a dotted sub-number, `01.1-…`, so VS Code's Explorer lists it in place. Tickets outside
+the chain are never numbered.
+
 The structure is fixed and mostly optional: only the title, the field list, `Brief`, `Risk if not
 implemented` and `Implementation risk` are mandatory. `Brief` is a few plain sentences under the
 field list that say what the ticket is about and what it wants. Every other section appears when

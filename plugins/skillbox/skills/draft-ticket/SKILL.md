@@ -2,7 +2,7 @@
 name: draft-ticket
 description: Write or update a ticket draft as a markdown file under the repository’s ticket-draft directory, using a fixed ticket structure. Use when chat research has settled enough to be flushed into one or more ticket files; do not use to create, edit, transition, or comment on items in an issue tracker.
 metadata:
-  prompt-version: "2026-11-24.1"
+  prompt-version: "2026-12-02.3"
 ---
 
 # Draft a Ticket
@@ -55,7 +55,7 @@ Pick the name by this precedence. First match wins.
 
 1. **The user gave a file name, or a naming pattern.** Use it exactly. Do not add a prefix to a name they chose.
 2. **The ticket has an id in a tracker.** Name the file `<ID>.md`. This holds whether the id existed before the draft was written or arrived afterwards.
-3. **Otherwise** `<prefix><slug>.md`, where the prefix is the `Type` field lowercased and the slug is kebab-case.
+3. **Otherwise** `<prefix><slug>.md`, where the prefix is the `Type` field lowercased and the slug is kebab-case. A ticket in a chain may also carry its implementation order in front — see `Implementation order` below.
 
 | Type | File name |
 |---|---|
@@ -72,6 +72,23 @@ The slug is the title shortened, framed the same way (see `Title` under `Structu
 
 - When an id arrives later, rename the file to `<ID>.md` and rewrite every reference to it as a browse URL. The two happen together, never separately: a rename on its own breaks every inbound link. The `jira-push-ticket` skill, in the `skillbox-jira` plugin, does both as one step.
 - Update an existing draft in place. Never create a `-v2` file. Ask before overwriting a file you have not read in this session.
+
+### Implementation order
+
+When one request splits a larger piece of work into tickets that block one another, each ticket in that chain carries its place in the implementation order as a number in front of its name: `1-chore-introduce-nestjs.md`, `2-feature-notification-read-state.md`.
+
+The numbers exist so the directory lists the chain in order. The order to match is VS Code's Explorer: it compares names with numbers read as numbers, so `2` comes before `10`; a digit before a letter; and `-` before `.`.
+
+A sequence orders one chain, and a directory holds at most one sequence. So:
+
+- **Start a sequence only in a directory that has none.** Before writing anything, list the target directory, not its subdirectories. A file whose name starts with a number means it already holds a sequence. A second sequence starting at `1` would collide with it, and one continuing after it would claim this work comes after that work. Unnumbered files do not count. Decide once, before the first file: the batch's own `1-` does not turn numbering off for its `2-`.
+- **Offer a new chain its own subdirectory.** When the batch holds a chain that does not join the directory's sequence, ask once, before writing, whether to put the batch in a new subdirectory, and propose a kebab-case name for what the chain delivers: `<target>/<name>/`. The new subdirectory has no sequence, so the batch is numbered there. If the user says no, write the batch into the target directory without numbers. Ask even when the user named the target directory: they chose where the work belongs, not to drop its order.
+- **Join an existing sequence where the ticket belongs.** A ticket that blocks, or is blocked by, a numbered ticket in the target directory joins that sequence. It goes after its last blocker and before the first ticket it blocks, or where the conversation placed it. At the end of the sequence it takes the next whole number. Between two tickets it takes a sub-number of the one before, joined by a dot: after `01` comes `01.1`, then `01.2`; between `01.1` and `01.2`, `01.1.1`; before the first, `0.1`. Write the number before it as it is written, padding included. Never use a hyphen for the sub-number: `01-1-bug-…` sorts before `01-chore-…`, because a digit comes before a letter. Never renumber existing tickets to make room.
+- **Number only the chain.** A ticket is in the chain when it blocks, or is blocked by, another ticket of the batch or a numbered ticket of the directory. A ticket that is only related to the others, or stands alone, takes no number, even when it sits beside numbered ones.
+- **One chain per batch.** When the blocking relations form two or more chains with no blocking between them, number none of them. One sequence across them would order work that has no order.
+- **A blocker sorts before every ticket it blocks.** Between tickets of the chain that do not block each other, follow the order the conversation settled. Every ticket gets its own number; two never share one. A new sequence starts at `1`, with no padding.
+- **A number is given once, when the file is created.** Never add, remove or change the number of an existing draft: that is a rename, and a rename breaks every inbound link. A draft updated in place keeps its name.
+- Rules 1 and 2 above still win. A name the user chose takes no number, and a pushed draft becomes `<KEY>.md` — from then on its order lives in the tracker's blocking links.
 
 ## Citing a ticket that is already in Jira
 
@@ -340,7 +357,7 @@ words, with its owner.
 
 The field list is mandatory, so every bullet in it needs a real value. If you cannot pick one, say so in the report at the end and let the user decide — do not guess a severity to fill a bullet. `Blocked by` is the one bullet left out when the ticket has no blocker.
 
-Keep the fields consistent with the body. `Blocked by` must list exactly the section's entries. `Severity` must match `Risk if not implemented`. `Complexity` must match `Repos` and any migration named in `Scope`. If they disagree, one of them is wrong; fix it before writing the file.
+Keep the fields consistent with the body. `Blocked by` must list exactly the section's entries. `Severity` must match `Risk if not implemented`. `Complexity` must match `Repos` and any migration named in `Scope`. A numbered ticket sorts after every numbered draft in its `Blocked by`. If they disagree, one of them is wrong; fix it before writing the file.
 
 ## Writing style
 
@@ -356,6 +373,7 @@ Report to the user:
 
 - each path written, as a clickable relative link, including a sibling that only received a reverse relation entry;
 - the `Type`, `Severity` and `Complexity` assigned to each, so a wrong call can be corrected in one line;
+- when the batch holds a chain but was written without numbers, why — the user kept it beside another sequence, or the chain split into several;
 - the sections you left out where a reader might expect one, in a few words each, so the user can fill a real gap;
 - the domain words the tickets use that the glossary lacks, when the repository keeps one;
 - the open questions that remain, as a short list they can answer in chat.
