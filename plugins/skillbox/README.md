@@ -5,9 +5,11 @@ codebase is written in. Fork a Claude Code conversation
 into a new session truncated at a chosen point and navigate the resulting tree; write settled
 research into ticket draft files, settled architecture decisions into ADRs and settled domain terms
 into a glossary, keep the repository's SDDs true as the code changes, and keep a knowledge base
-about the world outside the code beside them; implement a ticket, asking you only for the real
-decisions, and take open questions one at a time when a short list is not enough to decide from;
-and prototype a page as several UI variants you flip through in the browser. Profiling a slow
+about the world outside the code beside them; research a problem before it is decided, through
+what competitors do and what best practice is, with an agent that reads the code only once you
+allow it; implement a ticket, asking you only for the real decisions, and take open questions one
+at a time when a short list is not enough to decide from; and prototype a page as several UI
+variants you flip through in the browser. Profiling a slow
 Node.js path is in the [skillbox-node](../skillbox-node/README.md) addon.
 
 ## Components
@@ -24,11 +26,14 @@ Node.js path is in the [skillbox-node](../skillbox-node/README.md) addon.
 | [`to-adr`](skills/to-adr/README.md)             | skill   | Records a settled architecture decision as an ADR once you accept its summary — none when there is none |
 | [`to-glossary`](skills/to-glossary/README.md)   | skill   | Records a settled domain term in the glossary, with the words not to use for it — and only what you settled |
 | [`to-sdd`](skills/to-sdd/README.md)             | skill   | After a code change, corrects or extends the SDDs it touched — and writes nothing below the bar         |
-| [`to-kb`](skills/to-kb/README.md)               | skill   | Adds research and outside facts to the knowledge base, each with its source — and only what you confirm || `hooks/hooks.json`                              | hooks   | Stop hook: checks the SDDs and knowledge-base pages changed in a turn before the turn ends. Start-of-turn hook: keeps each store's index current |
+| [`to-kb`](skills/to-kb/README.md)               | skill   | Adds research and outside facts to the knowledge base, each with its source — and only what you confirm |
+| `skillbox:researcher`                           | agent   | Researches a problem through competitors, standards and best practice, with sources, without reading the code until you allow it |
+| `hooks/hooks.json`                              | hooks   | Stop hook: checks the SDDs and knowledge-base pages changed in a turn before the turn ends. Start-of-turn hook: keeps each store's index current |
 | [`scripts/`](scripts/README.md)                 | node    | The fork implementation, the doc checker’s source, and the tests of every script                        |
 
-Commands are documented here rather than beside their files: every `.md` in `commands/` registers
-as a command, so a README in there would appear as a stray `/readme`.
+Commands and agents are documented here rather than beside their files: every `.md` in `commands/`
+registers as a command, and every `.md` in `agents/` as an agent, so a README in either would
+appear as a stray `/readme` or a stray agent.
 
 `draft-ticket` never touches a tracker. Turning a draft into a Jira issue is the
 [skillbox-jira](../skillbox-jira/README.md) addon's job, and the separation is deliberate: that
@@ -95,6 +100,41 @@ just says so.
 A session whose project directory has since been deleted or moved is tagged `dir missing` and is not
 opened: Claude Code looks a session up from the directory it was started in. The error names that
 directory, and the transcript folder to move if the project has relocated.
+
+## researcher
+
+```
+claude --agent skillbox:researcher
+```
+
+A research agent for before anyone decides how to build something. Every report says what
+competitors and similar products do, read from their own docs, changelogs and code: where they
+follow the standards, where they deviate, and why. It says what current best practice is, with
+consensus kept apart from one team's opinion, and what went wrong for others. Every claim carries
+its source and the date it was read. The report ends with the options open to the product, their
+trade-offs, and a recommendation.
+
+It does not read the repository's code until you say so, because research done after reading the
+implementation tends to defend it. Until then it reads only what you give it, plus the glossary and
+the knowledge base when `.skillbox/tickets.json` names them: neither says how the product is built,
+and the knowledge base holds earlier research to build on. Permission covers what you name ("look at
+the billing module"), not the whole repository. Once it has read code, it compares the code with
+its findings, and never rewrites a finding to fit the code.
+
+Use it in one of two ways:
+
+- **As the session's main agent**, with the command above. It asks you when the research reaches a
+  question only the code can settle, and reads what you allow.
+- **Delegated by your session**, which picks it from its description or when you name it with
+  `@agent-skillbox:researcher`. A subagent cannot ask you, so its report ends with what it would
+  check in the code and why. It also starts without the project's `CLAUDE.md`, which in most
+  repositories summarises the code, so it knows only the brief: the brief should describe the
+  problem and the product, not the code.
+
+Keeping out of the code is an instruction, not a block: the agent keeps Read, Grep and Glob so it
+can read what you allow. It has no shell and no write tools, so it changes nothing. To keep its
+findings, have your session record them with `to-kb`, or turn them into tickets with
+`draft-ticket`. It runs on Opus at max effort.
 
 ## draft-ticket
 

@@ -17,7 +17,7 @@ a unit someone can decline, not a folder.
 
 | Plugin                                               | What it does                                                                                                                                             | Components                                                                    |
 | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| [**skillbox**](plugins/skillbox/README.md)           | Core. Fork a conversation at a chosen point, navigate the fork tree, draft tickets and ADRs as markdown, implement a ticket, take open questions one at a time, prototype a page as switchable UI variants, keep a glossary of domain terms, keep SDDs true and a knowledge base beside them | 6 commands, 5 skills, 2 hooks, [5 scripts](plugins/skillbox/scripts/README.md) |
+| [**skillbox**](plugins/skillbox/README.md)           | Core. Fork a conversation at a chosen point, navigate the fork tree, research a problem through competitors and best practice without reading the code, draft tickets and ADRs as markdown, implement a ticket, take open questions one at a time, prototype a page as switchable UI variants, keep a glossary of domain terms, keep SDDs true and a knowledge base beside them | 6 commands, 5 skills, 1 agent, 2 hooks, [5 scripts](plugins/skillbox/scripts/README.md) |
 | [**skillbox-jira**](plugins/skillbox-jira/README.md) | Jira addon. Push a ticket draft to Jira as an issue                                                                                                      | 1 skill, 1 MCP server. Depends on `skillbox`                                  |
 | [**skillbox-node**](plugins/skillbox-node/README.md) | Node.js addon. Find where a slow Node.js path spends its time                                                                                            | 1 skill. Needs nothing from `skillbox`                                        |
 
@@ -31,6 +31,7 @@ Drilling in:
 | [`skillbox:implement`](plugins/skillbox/README.md#implement)                                | A ticket file becomes working code; you are asked only what is yours to decide      |
 | [`skillbox:one-by-one`](plugins/skillbox/README.md#one-by-one)                              | Open questions come one at a time, explained until you can decide                   |
 | [`skillbox:prototype`](plugins/skillbox/README.md#prototype)                                | Several different designs of a page, flipped through in the browser from a floating panel |
+| [`skillbox:researcher`](plugins/skillbox/README.md#researcher)                              | A problem researched the way the industry sees it: competitors, standards and best practice, sources cited; the code stays closed until you open it |
 | [`skillbox:draft-ticket`](plugins/skillbox/skills/draft-ticket/README.md)                   | Settled research becomes one ticket file per deliverable                            |
 | [`skillbox:to-adr`](plugins/skillbox/skills/to-adr/README.md)                               | A settled decision becomes an ADR once you accept its summary; anything less, none  |
 | [`skillbox:to-glossary`](plugins/skillbox/skills/to-glossary/README.md)                     | A settled domain term enters the glossary, and every session is held to it          |
@@ -42,10 +43,10 @@ Drilling in:
 **Documentation convention.** A `SKILL.md` or a command's `.md` is written for the model — imperative
 instructions. A `README.md` beside it is written for a human reading the repository: what the thing
 does, when it fires, what it needs. One exception: nothing but real commands may live in
-`commands/`, because every `.md` there registers as a command. A `SKILL.md` never links outside its
-own skill folder: what it needs lives beside it, references in `references/` and scripts in
-`scripts/`. A skill can be installed on its own — by another agent, or by hand — and a link out of
-its folder would then point at nothing. A `README.md` may link anywhere, because it is read here in
+`commands/`, and nothing but real agents in `agents/`, because every `.md` there registers as one.
+A `SKILL.md` never links outside its own skill folder: what it needs lives beside it, references in
+`references/` and scripts in `scripts/`. A skill can be installed on its own — by another agent, or
+by hand — and a link out of its folder would then point at nothing. A `README.md` may link anywhere, because it is read here in
 the repository.
 
 ## Install
@@ -66,9 +67,9 @@ A local clone works as a marketplace too, with no git involved — useful while 
 claude plugin marketplace add /path/to/your/clone
 ```
 
-Commands and skills arrive namespaced: `/skillbox:fork-at`, `skillbox:draft-ticket`,
-`skillbox:to-adr`, `skillbox:to-glossary`, `skillbox:to-sdd`, `skillbox:to-kb`,
-`skillbox-jira:jira-push-ticket`, `skillbox-node:profile-node`.
+Commands, skills and agents arrive namespaced: `/skillbox:fork-at`, `skillbox:researcher`,
+`skillbox:draft-ticket`, `skillbox:to-adr`, `skillbox:to-glossary`, `skillbox:to-sdd`,
+`skillbox:to-kb`, `skillbox-jira:jira-push-ticket`, `skillbox-node:profile-node`.
 
 To iterate on a plugin without installing it, load it for a single session:
 
