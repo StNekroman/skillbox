@@ -15,8 +15,9 @@ what the skill does, when it fires, and what it needs.
 
 Usually a few corrected or added sections; often nothing. The bar is architecture: a change that
 alters how a feature area is built, or that makes something an SDD states wrong. Bug fixes,
-refactors, renames, tests, config values and field-level detail stay out — unless an SDD already
-states that detail, in which case it is corrected rather than left wrong.
+refactors, renames, tests, config values, field-level detail and how a screen looks or behaves stay
+out — unless an SDD already states that detail, in which case it is corrected rather than left
+wrong.
 
 One SDD per area: a feature, or a mechanism several features rely on, such as tenant isolation or
 authorization. A new one is created for an area no SDD covers, or for a mechanism once a second

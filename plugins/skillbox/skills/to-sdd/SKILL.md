@@ -2,7 +2,7 @@
 name: to-sdd
 description: Keep the repository’s SDDs — the agent-written memory of how each feature area and each shared mechanism works — true. Corrects the sections a code change made wrong or a task found the code contradicts, adds sections for new architecture, creates an SDD for an area none covers, and keeps each file under the size limit. Writes nothing when the change is below the bar. Use at the end of a task that changed code, that found an SDD statement the code contradicts, or that worked out how an area works and the user agreed to record it; or when asked to create, update or migrate SDDs; do not use for knowledge-base pages, ADRs, tickets or code comments.
 metadata:
-  prompt-version: "2026-10-10.2"
+  prompt-version: "2026-12-05.1"
 ---
 
 # Keep the SDDs true
@@ -47,6 +47,7 @@ These fall below the bar, and the SDDs stay as they are:
 - a refactor inside one module that changes no structure an SDD describes;
 - a rename, a reformat, a test, a dependency bump;
 - a configuration value, a timeout, a limit;
+- how a screen looks or behaves for its user, and the markup or CSS that keeps it so: layout, styling, scrolling, animation, wording;
 - a DTO field, an entity field, a detail of a contract — unless an SDD already states it.
 
 Do not add detail below an SDD's level just because the change touched it. An SDD that lists every field goes stale with every change, and then the whole document stops being trusted.
@@ -121,9 +122,9 @@ Design docs named another way, such as `SDD-001-mail.md` or a `design/` folder, 
   - its components and what each one owns;
   - its flows and state;
   - the rules and invariants other code has to follow;
-  - the gotchas a newcomer would hit;
+  - the gotchas a newcomer to this codebase would hit: traps this code sets, not ones the language, framework or platform sets everywhere;
   - the reason behind a choice, or a link to the ADR that holds it.
-- **What it does not hold:** what the code already says plainly. That means field lists, signatures, copied code and step-by-step walkthroughs of one function.
+- **What it does not hold:** what the code already says plainly. That means field lists, signatures, copied code, step-by-step walkthroughs of one function, and how a UI looks or behaves on screen.
 - **A rule another SDD holds is cited, not restated.** Say how this area applies it, and cite the section that holds it. See `A rule several areas follow`.
 - **An outside constraint lives in the knowledge base.** When code is built around a rule from outside — a provider's API, a marketplace policy, a law — state how the code applies it and cite the knowledge-base section that holds the rule, `KBDOCnnn§x.y`. Do not restate the rule.
 - **Link the ADR behind a design choice** when the repository has one. Find it in the ADR index, `adr.index.path`: every record by its title, which names the decision, and its status. Link an accepted record, not a superseded one. Put a relative path in the section that describes the choice. Leave the reasons to the ADR and do not restate them.
