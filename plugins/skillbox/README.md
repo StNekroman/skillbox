@@ -221,7 +221,8 @@ type-checks or builds run while you iterate, even if the repository's instructio
 after every change. When you name a winner, the agent folds it into the real page properly, deletes
 the rest, and only then runs the checks.
 
-The command runs only when you type it; an agent will not reach for it on its own.
+You can type the command, and an agent can run it when you, or the ticket it works on, ask for a
+prototype or for variants to choose from. It is told never to start one on its own initiative.
 
 ## to-adr
 

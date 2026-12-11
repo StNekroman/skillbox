@@ -1,7 +1,6 @@
 ---
-description: Build structurally different UI variants of a page or component, switchable from a floating panel, to pick a design by looking at it.
+description: Build structurally different UI variants of a page or component, switchable from a floating panel, to pick a design by looking at it. Use only when the user, or the ticket or task being worked on, asks for a prototype or for design variants to choose from; never on your own initiative.
 argument-hint: "[count] <page, route or component> [notes]"
-disable-model-invocation: true
 ---
 
 Build throwaway UI variants of what the arguments name, switchable from a floating panel in the browser, so the user can pick a design by looking at it. Arguments: $ARGUMENTS
