@@ -14,7 +14,7 @@ Section order is fixed. Nothing is inserted between sections and nothing is reor
 
 ---
 
-# Ticket Draft — <one line: a bug's defect as today's behaviour; for anything else, the change as an imperative or the state it leaves>
+# <one line: a bug's defect as today's behaviour; for anything else, the change as an imperative or the state it leaves>
 
 - **Type:** `<Bug / Feature / Chore / Spike>`
 - **Severity:** `<Critical / High / Medium / Low>`
