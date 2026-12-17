@@ -3,9 +3,13 @@
 // are written by `npm run sync`; edit the source, never a copy.
 //
 // Checks and repairs the repository's docs — every type in TYPES of lib/doc-model.js — and runs
-// as the plugin's Stop hook. Of the ADRs, it only keeps the index.
+// as the plugin's Stop hook. Of the ADRs, it keeps the index and reports two records that share a
+// number.
 // Usage: node doc-check.js <command> [ID ...] [--dry-run]
-//   check [ID ...]              every rule, references from code included; exit 1 on an error
+//   check [ID ...]              every rule, references from code included; exit 1 on an error.
+//                               Without IDs, the ADRs' numbers and the index files too
+//     --numbers                 only that no two docs of a type, and no two ADRs, share a number
+//     --format github           each problem as a GitHub Actions annotation, for CI
 //   fix [ID ...]                regenerate indexes, breadcrumbs and pointers, set heading levels,
 //                               put sections where they belong, merge back section files that
 //                               fit, move the largest sections out of files over the limit; then
@@ -511,16 +515,48 @@ function docIssues(doc, cfg) {
   return issues;
 }
 
+// Two docs or records that carry one number: two branches each took the next one before the other
+// merged. Which is newer only the people who merged them know, so the message names them all.
+function clashMessage(plural, number, names, prefix) {
+  const two = names.length === 2;
+  return `${two ? 'two' : names.length} ${plural} are numbered ${number}: ${joined(names, 'and')}; renumber ${two ? 'the newer one' : 'all but the oldest'} with \`next ${prefix}\``;
+}
+
 function numberIssues(docs) {
   const issues = [];
   for (const [id, same] of byId(docs)) {
     if (same.length < 2) continue;
     issues.push({
-      path: same[1].rel,
+      // The file whose title carries the id: an annotation in CI needs a file, not a folder.
+      path: fileOf(same[1], D.README),
       level: 'error',
-      message: `two ${same[0].type.plural} are numbered ${id}: ${same.map((d) => d.name).join(' and ')}; renumber the newer one with \`next ${same[0].prefix}\``,
+      message: clashMessage(same[0].type.plural, id, same.map((d) => d.name), same[0].prefix),
       fixable: false,
       id,
+    });
+  }
+  return issues;
+}
+
+// Records that carry one number, ADR-7-a.md and 0007-b.md alike, whatever adr.numbering says:
+// "directory" may take a freed number again, never one a record still holds. Each issue lists the
+// records' paths from the root, so the hook can keep those a task changed.
+function adrNumberIssues(cfg) {
+  const byNum = new Map();
+  for (const f of adrFiles(cfg)) {
+    if (!byNum.has(f.num)) byNum.set(f.num, []);
+    byNum.get(f.num).push(f);
+  }
+  const issues = [];
+  for (const [num, same] of byNum) {
+    if (same.length < 2) continue;
+    const files = same.map((f) => rel(cfg.root, f.abs));
+    issues.push({
+      path: files[1],
+      level: 'error',
+      message: clashMessage(D.ADR.plural, num, same.map((f) => f.name), 'ADR'),
+      fixable: false,
+      files,
     });
   }
   return issues;
@@ -572,6 +608,8 @@ function collectIssues(cfg, docs, sel, files) {
 
 // The docs of the configured types, for messages: "SDD docs", "SDD docs and KB pages".
 const docsLabel = (kinds) => kinds.map((k) => k.type.docs).join(' and ');
+// The same with the ADRs after them when they were checked: "SDD docs, KB pages or ADRs".
+const storesLabel = (cfg, adrs, word) => joined([...cfg.kinds.map((k) => k.type.docs), ...(adrs ? [D.ADR.plural] : [])], word);
 
 function formatIssue(x) {
   return `${x.path}${x.line ? `:${x.line}` : ''}: ${x.level === 'warning' ? 'warning: ' : ''}${x.message}`;
@@ -581,12 +619,38 @@ function scriptPath() {
   return posix(path.resolve(__filename));
 }
 
-function report(cfg, issues) {
+// Workflow command escaping, for the message and for a property's value, which also may not hold
+// a colon or a comma.
+const escapeData = (s) => s.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+const escapeProperty = (s) => escapeData(s).replace(/:/g, '%3A').replace(/,/g, '%2C');
+
+// The config's directory from the git top level: '' when they are one, and without git. GitHub
+// names a file from the top level, and .skillbox/ may sit in a subdirectory of it.
+function gitBase(root) {
+  const top = git(root, ['rev-parse', '--show-toplevel']);
+  if (top === null) return '';
+  const p = rel(realpath(top.trim()), realpath(root));
+  return p === '..' || p.startsWith('../') ? '' : p;
+}
+
+// An issue as a GitHub Actions workflow command: the run's log shows it, and the pull request
+// shows it beside the line it names. The message repeats the place, which the log shows no other
+// way.
+function annotation(x, base) {
+  const file = base ? `${base}/${x.path}` : x.path;
+  const props = [`file=${escapeProperty(file)}`, ...(x.line ? [`line=${x.line}`] : []), 'title=doc-check'];
+  return `::${x.level === 'warning' ? 'warning' : 'error'} ${props.join(',')}::${escapeData(`${file}${x.line ? `:${x.line}` : ''}: ${x.message}`)}`;
+}
+
+// The issues, one a line, then a count; 1 when any is an error. ok is the line for none. format
+// "github" prints each issue as a workflow command instead.
+function report(cfg, issues, { ok = `All ${docsLabel(cfg.kinds)} pass.`, format = null } = {}) {
   const errors = issues.filter((x) => x.level === 'error');
   const warnings = issues.length - errors.length;
-  for (const x of issues) console.log(formatIssue(x));
+  const base = format === 'github' ? gitBase(cfg.root) : null;
+  for (const x of issues) console.log(base === null ? formatIssue(x) : annotation(x, base));
   if (!issues.length) {
-    console.log(`All ${docsLabel(cfg.kinds)} pass.`);
+    console.log(ok);
     return 0;
   }
   const fixable = issues.filter((x) => x.fixable).length;
@@ -600,13 +664,59 @@ function report(cfg, issues) {
 
 // ---------------------------------------------------------------- commands
 
-// A check scoped to some docs leaves the index files to the full one.
+const FORMATS = ['github'];
+
+// check's own flags, taken out of its arguments: --numbers, and --format <name> or
+// --format=<name>. What is left is the ids.
+function checkFlags(args) {
+  const ids = [];
+  let numbers = false;
+  let format = null;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '--numbers') {
+      numbers = true;
+    } else if (a === '--format' || a.startsWith('--format=')) {
+      const v = a === '--format' ? args[++i] : a.slice('--format='.length);
+      if (!FORMATS.includes(v)) fail(`--format takes ${either(FORMATS)}, not ${v === undefined ? 'nothing' : JSON.stringify(v)}`);
+      format = v;
+    } else {
+      ids.push(a);
+    }
+  }
+  return { ids, numbers, format };
+}
+
+// A check scoped to some docs leaves the ADRs and the index files to the full one. A repository
+// that keeps only ADRs gets their check alone: with no doc type configured, no reference can be
+// checked against a doc.
 function cmdCheck(cfg, args) {
-  requireRoots(cfg);
+  const { ids, numbers, format } = checkFlags(args);
+  requireRoots(cfg, { adr: true });
+  if (numbers) return checkNumbers(cfg, ids, format);
   requireMaxChars(cfg);
   const docs = loadDocs(cfg);
-  const sel = select(cfg, docs, args);
-  return report(cfg, [...collectIssues(cfg, docs, sel, citingFiles(cfg, docs)), ...(sel ? [] : indexIssues(cfg)), ...instructionIssues(cfg)]);
+  const sel = select(cfg, docs, ids);
+  const adrs = !sel && Boolean(cfg.adr);
+  return report(
+    cfg,
+    [
+      ...(cfg.kinds.length ? collectIssues(cfg, docs, sel, citingFiles(cfg, docs)) : []),
+      ...(adrs ? adrNumberIssues(cfg) : []),
+      ...(sel ? [] : indexIssues(cfg)),
+      ...instructionIssues(cfg),
+    ],
+    { ok: `All ${storesLabel(cfg, adrs, 'and')} pass.`, format },
+  );
+}
+
+// check --numbers: only that no two docs of a type, and no two ADRs, carry one number — for a CI
+// that holds a repository to that rule before, or instead of, the others. Single-file SDDs count,
+// as they do for `next`. It reads no size limit, which no other rule here needs.
+function checkNumbers(cfg, ids, format) {
+  if (ids.length) fail('check --numbers takes no ids: a clash is between two docs, so it reads them all');
+  const issues = [...numberIssues(loadDocs(cfg)), ...(cfg.adr ? adrNumberIssues(cfg) : [])];
+  return report(cfg, issues, { ok: `No two ${storesLabel(cfg, Boolean(cfg.adr), 'or')} share a number.`, format });
 }
 
 // After fix or migrate changed docs: the index files they no longer match, rewritten.
@@ -1276,10 +1386,10 @@ function readStdin() {
   }
 }
 
-// The Stop hook. Silent unless a doc folder changed since HEAD breaks a rule; then it prints a
-// reply that sends the problems to the agent and keeps it working. It checks only the changed docs
-// and the references inside them — references from code are the skills' job, not something to pay
-// for at the end of every turn.
+// The Stop hook. Silent unless a doc folder changed since HEAD breaks a rule, or an ADR changed since
+// HEAD shares its number with another record; then it prints a reply that sends the problems to the
+// agent and keeps it working. It checks only the changed docs and the references inside them —
+// references from code are the skills' job, not something to pay for at the end of every turn.
 //
 // Most agents share one end-of-turn hook shape: `cwd` and `stop_hook_active` on stdin, and
 // {"decision":"block","reason"} on stdout to send the turn back. Claude Code, Codex and Copilot CLI
@@ -1299,9 +1409,19 @@ function hook(input) {
   } catch {
     return 0;
   }
-  if (!cfg.kinds.length) return 0;
+  if (!cfg.kinds.length && !cfg.adr) return 0;
   const changed = changedFiles(root);
   if (!changed) return 0;
+  const docLines = changedDocLines(cfg, changed);
+  const adrLines = changedAdrLines(cfg, changed);
+  if (!docLines.length && !adrLines.length) return 0;
+  const reason = [...docLines, ...(docLines.length && adrLines.length ? [''] : []), ...adrLines].join('\n');
+  process.stdout.write(`${JSON.stringify(cursor ? { followup_message: reason } : { decision: 'block', reason })}\n`);
+  return 0;
+}
+
+// What the hook says about the doc folders changed: nothing when none changed, or all pass.
+function changedDocLines(cfg, changed) {
   // The doc folders changed, by their path from the root, and the kinds they belong to.
   const touched = new Set();
   const touchedKinds = new Set();
@@ -1315,47 +1435,57 @@ function hook(input) {
       touchedKinds.add(k);
     }
   }
-  if (!touched.size) return 0;
+  if (!touched.size) return [];
   const kinds = cfg.kinds.filter((k) => touchedKinds.has(k));
 
-  const lines = [];
   const unchecked = kinds.filter((k) => !k.maxChars);
   if (unchecked.length) {
-    for (const k of unchecked) {
-      lines.push(
+    return unchecked.map(
+      (k) =>
         `${k.type.docs} changed, but ${CONFIG_NAME} has no valid ${k.type.section}.maxChars${oldLimit(k)}, so they cannot be checked. Run the ${k.type.skill} skill's init to set it.`,
-      );
-    }
-  } else {
-    const docs = loadDocs(cfg);
-    const mine = docs.filter((d) => d.kind === 'folder' && touched.has(d.rel));
-    const mineIds = new Set(mine.map((d) => d.id));
-    const issues = [
-      ...mine.flatMap((d) => docIssues(d, cfg)),
-      ...numberIssues(docs).filter((x) => mineIds.has(x.id)),
-      ...refIssues(cfg, docs, mine.flatMap((d) => [...d.files.keys()].map((name) => fileOf(d, name)))),
-    ].filter((x) => x.level === 'error');
-    if (!issues.length) return 0;
-    const ids = [...mineIds];
-    const fixable = issues.filter((x) => x.fixable);
-    const manual = issues.filter((x) => !x.fixable);
-    const runFix = [
-      `  node "${scriptPath()}" fix ${ids.join(' ')}`,
-      'It rewrites the files, so read again any you still need. It repairs:',
-      ...fixable.map((x) => `  ${formatIssue(x)}`),
-    ];
-    const byHand = manual.map((x) => `  ${formatIssue(x)}`);
-    const rules = kinds.map((k) => k.type.prefix).join(' and ');
-    lines.push(`${docsLabel(kinds)} changed in this task break the ${rules} rules. Repair them before you finish.`);
-    // fix refuses a doc with a structural problem, so those come first when there are any.
-    if (!fixable.length) lines.push('', 'Repair by hand:', ...byHand);
-    else if (!manual.length) lines.push('', 'Run:', ...runFix);
-    else if (manual.some((x) => x.structural)) lines.push('', 'Repair by hand first:', ...byHand, '', 'Then run:', ...runFix);
-    else lines.push('', 'Run first:', ...runFix, '', 'Then repair by hand:', ...byHand);
+    );
   }
-  const reason = lines.join('\n');
-  process.stdout.write(`${JSON.stringify(cursor ? { followup_message: reason } : { decision: 'block', reason })}\n`);
-  return 0;
+  const docs = loadDocs(cfg);
+  const mine = docs.filter((d) => d.kind === 'folder' && touched.has(d.rel));
+  const mineIds = new Set(mine.map((d) => d.id));
+  const issues = [
+    ...mine.flatMap((d) => docIssues(d, cfg)),
+    ...numberIssues(docs).filter((x) => mineIds.has(x.id)),
+    ...refIssues(cfg, docs, mine.flatMap((d) => [...d.files.keys()].map((name) => fileOf(d, name)))),
+  ].filter((x) => x.level === 'error');
+  if (!issues.length) return [];
+  const ids = [...mineIds];
+  const fixable = issues.filter((x) => x.fixable);
+  const manual = issues.filter((x) => !x.fixable);
+  const runFix = [
+    `  node "${scriptPath()}" fix ${ids.join(' ')}`,
+    'It rewrites the files, so read again any you still need. It repairs:',
+    ...fixable.map((x) => `  ${formatIssue(x)}`),
+  ];
+  const byHand = manual.map((x) => `  ${formatIssue(x)}`);
+  const rules = kinds.map((k) => k.type.prefix).join(' and ');
+  const lines = [`${docsLabel(kinds)} changed in this task break the ${rules} rules. Repair them before you finish.`];
+  // fix refuses a doc with a structural problem, so those come first when there are any.
+  if (!fixable.length) lines.push('', 'Repair by hand:', ...byHand);
+  else if (!manual.length) lines.push('', 'Run:', ...runFix);
+  else if (manual.some((x) => x.structural)) lines.push('', 'Repair by hand first:', ...byHand, '', 'Then run:', ...runFix);
+  else lines.push('', 'Run first:', ...runFix, '', 'Then repair by hand:', ...byHand);
+  return lines;
+}
+
+// What the hook says about the ADRs changed: each number one of them shares with another record.
+// A clash among records the task left alone waits for `check`, as an old problem in an SDD does.
+function changedAdrLines(cfg, changed) {
+  if (!cfg.adr) return [];
+  const mine = new Set(changed);
+  const issues = adrNumberIssues(cfg).filter((x) => x.files.some((f) => mine.has(f)));
+  if (!issues.length) return [];
+  return [
+    'ADRs changed in this task share a number with another record. Repair them before you finish.',
+    '',
+    'Repair by hand. A record renumbered takes the new number in its file name, its title and every link to it:',
+    ...issues.map((x) => `  ${formatIssue(x)}`),
+  ];
 }
 
 // The repository a hook runs for: from `cwd`, or, in Cursor's own hooks, from workspace_roots.

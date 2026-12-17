@@ -1,0 +1,14 @@
+name: skillbox doc-check
+description: Check the SDDs, knowledge-base pages and ADRs that skillbox keeps, and show each problem on the pull request beside the line it names.
+inputs:
+  numbers-only:
+    description: '"true" checks only that no two SDDs, no two KB pages and no two ADRs share a number. "false" runs every rule, as `doc-check.js check` does.'
+    required: false
+    default: 'false'
+  working-directory:
+    description: Where to start looking for .skillbox/tickets.json, walking up, relative to the workspace.
+    required: false
+    default: '.'
+runs:
+  using: node24
+  main: index.js

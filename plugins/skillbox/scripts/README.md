@@ -19,7 +19,7 @@ copy through `${CLAUDE_SKILL_DIR}`; `../hooks/hooks.json` runs the source throug
 | `fork-at.js` | Resolves a cut point and opens a window at once; in that window, creates the child with one headless turn and resumes it |
 | `fork-tree.js` | Renders the fork tree; interactive picker when run from a TTY |
 | `lib/fork-graph.js` | Shared: transcript reading, edge collection, session metadata, terminal launching |
-| `doc-check/doc-check.js` | Doc checks and repairs, for SDDs and knowledge-base pages — `check`, `fix`, `migrate`, `lint`, `refs`, `next`, `index` — the ADR index and a new record's number, `next ADR`, the skills' block in the agent instructions, `instructions`, the Stop hook, `hook`, and the start-of-turn hook, `index-hook`. Disk and git work only |
+| `doc-check/doc-check.js` | Doc checks and repairs, for SDDs and knowledge-base pages — `check`, with `--numbers` and `--format github` for CI, `fix`, `migrate`, `lint`, `refs`, `next`, `index` — the ADR index, a new record's number, `next ADR`, and two records that share one, in `check`, the skills' block in the agent instructions, `instructions`, the Stop hook, `hook`, and the start-of-turn hook, `index-hook`. Disk and git work only |
 | `doc-check/lib/doc-model.js` | The doc model, pure: the doc types, parsing a doc, the rules, the mechanical repairs, finding references and links, the content leads, the store index's text, an ADR's title and status |
 | `doc-check/references/` | What `to-sdd` and `to-kb` share word for word: the format, the configuration and its init, the agent-instructions block |
 | `test/` | Unit and end-to-end tests for all of the above, run with Node's built-in runner |
@@ -211,10 +211,11 @@ included.
 ignored ones excluded — plus the docs' own files, so the work grows with the citations, not the repository. Without git, they walk every
 file below the root, minus dot-directories and `node_modules`.
 
-**The hook is cheap by construction.** It exits at once without a config or a doc root, then asks
-git which files changed since `HEAD` and checks only the doc folders among them, and the references
-inside those. It still parses every doc under the roots — numbering and references are validated
-against all of them — but reads no file outside them: the repository-wide reference
+**The hook is cheap by construction.** It exits at once without a config or a doc or ADR root, then
+asks git which files changed since `HEAD` and checks only the doc folders among them, the references
+inside those, and the numbers of the ADRs among them. It still parses every doc under the roots —
+numbering and references are validated against all of them — but reads no file outside them: the
+repository-wide reference
 scan is `check`'s job, run by the skill, not something to pay for at the end of every turn. It
 sends the turn back only on an error, and never when it was already sent back once:
 `stop_hook_active`, or Cursor's `loop_count`.
@@ -237,13 +238,21 @@ nearly what a rebuild does, and the hook pays about 0.1 s to start Node either w
 `index.path` is the same share one file. The reference scans skip the index files, whose title
 links would read as citations by path, and `check` warns about one git would commit.
 
-**ADRs are listed, never checked.** A record is a markdown file directly in `paths.adrRoot` whose
-name carries a number — `ADR-7-…`, `adr-007-…`, `0007-…` — less the template. Its index entry is its
-level-1 heading, or the title in its front matter, then its status: from front matter, from a
-`Status:` field above the first section, or from the first line under a `Status` heading, in plain
-text. Records follow the repository's own template and are cited by path, so ADRs are not a type in
-`TYPES`: no rule applies to them and the index lists no sections. The reference scans still read
-them, like any file, for citations of SDD and knowledge-base sections.
+**ADRs are listed, and checked only for their numbers.** A record is a markdown file directly in
+`paths.adrRoot` whose name carries a number — `ADR-7-…`, `adr-007-…`, `0007-…` — less the
+template. Its index entry is its level-1 heading, or the title in its front matter, then its
+status: from front matter, from a `Status:` field above the first section, or from the first line
+under a `Status` heading, in plain text. Records follow the repository's own template and are cited
+by path, so ADRs are not a type in `TYPES`: no doc rule applies to them and the index lists no
+sections. The reference scans still read them, like any file, for citations of SDD and
+knowledge-base sections.
+
+One rule does apply: no two records carry one number. Two branches that each run `next ADR` before
+the other merges both take it, as two SDDs can take one id, and the clash shows only once both are
+merged. A full `check` reports it as an error — `ADR-7-a.md` and `0007-b.md` alike, under either
+`adr.numbering` — and runs in a repository that keeps only ADRs; a `check` scoped to some docs leaves
+it out. The Stop hook reports it when a record the task changed is one of the two. Which is newer
+only the people who merged them know, so the message names both and leaves the renumbering by hand.
 
 `next ADR` prints the number a new record takes, alone, since the prefix and padding follow the
 repository's own records. Under `adr.numbering` `"history"`, the default, it is one higher than any
@@ -251,6 +260,17 @@ record has had on disk or under any name git has seen directly in `adrRoot` on a
 commit that added a record lists its first name, so a deleted record counts, and so does the old
 number of a renumbered one, whether or not the change is committed. Under `"directory"` only
 the files on disk count. Either way the agent gets one line, not git's output.
+
+**Two flags are for CI.** `check --numbers` runs the number checks alone, SDD, knowledge-base and
+ADR: the one rule no session can enforce, since the clash exists only once two branches merge. It
+reads no size limit and takes no ids, so a repository can hold to it before its docs pass every
+other rule. `check --format github` prints each problem as a workflow command,
+`::error file=…,line=…,title=doc-check::…`, or `::warning`, which the pull request shows beside the
+line. The file is named from the git top level, which is not the config's directory when
+`.skillbox/` sits in a package of a monorepo. The
+[doc-check action](../../../.github/actions/doc-check/README.md) runs both from its own checkout of
+this repository, so the ref a workflow names pins the rules. It is a JavaScript action on the
+runner's `node24` and needs no `setup-node`. Its tests sit beside it and run with `npm test`.
 
 **The start-of-turn hook never stands in the way.** `index-hook` reads `cwd` — Cursor's own
 `beforeSubmitPrompt`, `workspace_roots` — prints nothing, so it adds nothing to the agent's

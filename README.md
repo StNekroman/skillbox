@@ -40,6 +40,11 @@ Drilling in:
 | [`skillbox-jira:jira-push-ticket`](plugins/skillbox-jira/skills/jira-push-ticket/README.md) | A draft becomes a real issue, and the repository is left consistent                 |
 | [`skillbox-node:profile-node`](plugins/skillbox-node/skills/profile-node/README.md)         | A slow Node.js path is measured, not guessed: CPU or waiting first, then where the time goes |
 
+Beside the plugins sits a GitHub Action, [doc-check](.github/actions/doc-check/README.md), that runs
+the doc checker in CI. It fails the build on two SDDs, knowledge-base pages or ADRs that took one
+number on parallel branches, which no session can see, and on whatever else the checker finds,
+each shown on the pull request beside its line.
+
 **Documentation convention.** A `SKILL.md` or a command's `.md` is written for the model — imperative
 instructions. A `README.md` beside it is written for a human reading the repository: what the thing
 does, when it fires, what it needs. One exception: nothing but real commands may live in

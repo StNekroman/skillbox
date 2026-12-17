@@ -23,6 +23,12 @@ ones included: a number is never reused, since another document may still cite i
 that renumbers its records after deleting some can set `adr.numbering` to `"directory"` in the
 config, and new records then continue from the highest number on disk.
 
+Two branches that each take the next number before the other merges still end up sharing it. The
+same script's `check` reports two records with one number as an error and exits 1, and the
+plugin's Stop hook sends the turn back when the task wrote one of them. Two branches meet only on
+merge, so CI is where the clash is caught: the
+[doc-check action](../../../../.github/actions/doc-check/README.md) runs `check --numbers` there.
+
 The shape comes from, in order: the repository's own template at `paths.adrTemplate`, the records
 already in the directory, or the built-in [template](references/adr-template.md). The built-in has
 `Problem`, `Decision`, `Alternatives considered`, `Consequences` and `Revisit when`, under a field

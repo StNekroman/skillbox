@@ -545,8 +545,9 @@ function renderStoreIndex(groups) {
 
 // Architecture decision records: one markdown file per decision, directly in paths.adrRoot. They
 // are not a type in TYPES: a repository numbers and shapes its records its own way and cites them
-// by path, so none of the doc rules apply. Only the store index lists them, each by its title and
-// its status. The fields mirror a type's, for the index and the messages about it.
+// by path, so none of the doc rules apply. The store index lists them, each by its title and its
+// status, and `check` reports two that carry one number. The fields mirror a type's, for the index
+// and the messages about them.
 const ADR = {
   noun: 'ADR',
   plural: 'ADRs',

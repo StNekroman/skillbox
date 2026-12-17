@@ -625,6 +625,168 @@ describe('next ADR', () => {
   });
 });
 
+// Two branches each run `next ADR` before the other merges, and both records take one number.
+describe('ADR numbers', () => {
+  const ADR_ONLY = { version: 1, paths: { adrRoot: 'docs/adr', adrTemplate: 'docs/adr/0000-template.md' } };
+  const record = (title) => [`# ${title}`, '', 'Status: Accepted'];
+  const records = {
+    'docs/adr/0000-template.md': record('ADR-<n>: <title>'),
+    'docs/adr/ADR-1-cas.md': record('ADR-1: Content-addressable storage'),
+    'docs/adr/ADR-2-queue.md': record('ADR-2: Services talk through the queue'),
+  };
+
+  test('check passes a repository that keeps only ADRs, each with its own number', (t) => {
+    const r = run(repo(t, records, { config: ADR_ONLY, useGit: false }), ['check']);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.equal(r.stdout, 'All ADRs pass.\n');
+  });
+
+  test('two records with one number are a clash, whatever prefix and padding their names carry', (t) => {
+    const root = repo(t, { ...records, 'docs/adr/0002-retries.md': record('ADR-2: Retries with backoff') }, { config: ADR_ONLY, useGit: false });
+    const r = run(root, ['check']);
+    assert.equal(r.status, 1);
+    assert.match(
+      r.stdout,
+      /^docs\/adr\/ADR-2-queue\.md: two ADRs are numbered 2: 0002-retries\.md and ADR-2-queue\.md; renumber the newer one with `next ADR`$/m,
+    );
+    assert.doesNotMatch(r.stdout, /template/);
+  });
+
+  test('three records with one number are named together, once', (t) => {
+    const root = repo(
+      t,
+      { ...records, 'docs/adr/ADR-2-retries.md': record('ADR-2: Retries'), 'docs/adr/ADR-2-tenants.md': record('ADR-2: Tenants') },
+      { config: ADR_ONLY, useGit: false },
+    );
+    const r = run(root, ['check']);
+    assert.equal(r.status, 1);
+    assert.equal(r.stdout.match(/are numbered/g).length, 1);
+    assert.match(r.stdout, /: 3 ADRs are numbered 2: ADR-2-queue\.md, ADR-2-retries\.md and ADR-2-tenants\.md; renumber all but the oldest with `next ADR`$/m);
+  });
+
+  test('beside SDDs, a full check reports the clash and a check of one SDD leaves it out', (t) => {
+    const config = { ...CONFIG, paths: { ...CONFIG.paths, ...ADR_ONLY.paths } };
+    const clean = run(repo(t, { ...mailDoc(), ...records }, { config, useGit: false }), ['check']);
+    assert.equal(clean.status, 0, clean.stdout);
+    assert.match(clean.stdout, /^All SDD docs and ADRs pass\.$/m);
+
+    const root = repo(t, { ...mailDoc(), ...records, 'docs/adr/ADR-1-buckets.md': record('ADR-1: Per-tenant buckets') }, { config, useGit: false });
+    assert.match(run(root, ['check']).stdout, /two ADRs are numbered 1: ADR-1-buckets\.md and ADR-1-cas\.md/);
+    const one = run(root, ['check', 'SDD001']);
+    assert.equal(one.status, 0, one.stdout);
+    assert.match(one.stdout, /^All SDD docs pass\.$/m);
+  });
+
+  describe('hook', needsGit, () => {
+    test('a record added with a number another holds sends the turn back', (t) => {
+      const root = repo(t, records, { config: ADR_ONLY });
+      write(root, { 'docs/adr/ADR-2-retries.md': record('ADR-2: Retries with backoff') });
+      const reason = hook(root);
+      assert.match(reason, /^ADRs changed in this task share a number with another record\. Repair them before you finish\.$/m);
+      assert.match(reason, /\n {2}docs\/adr\/ADR-2-retries\.md: two ADRs are numbered 2: ADR-2-queue\.md and ADR-2-retries\.md; renumber the newer one with `next ADR`$/);
+    });
+
+    test('a clash among records the task did not change waits for check, as an old SDD problem does', (t) => {
+      const root = repo(t, { ...records, 'docs/adr/ADR-2-retries.md': record('ADR-2: Retries') }, { config: ADR_ONLY });
+      write(root, { 'docs/adr/ADR-1-cas.md': record('ADR-1: Content-addressable storage, revised') });
+      assert.equal(hook(root), null);
+    });
+
+    test('an SDD problem and an ADR clash come back in one reply', (t) => {
+      const config = { ...CONFIG, paths: { ...CONFIG.paths, ...ADR_ONLY.paths } };
+      const root = repo(t, { ...mailDoc(), ...records }, { config });
+      fs.appendFileSync(path.join(root, 'docs/sdd/SDD001-mail/README.md'), text(section('4.1', 'Orphan')));
+      write(root, { 'docs/adr/0001-buckets.md': record('ADR-1: Per-tenant buckets') });
+      const reason = hook(root);
+      assert.match(reason, /^SDD docs changed in this task break the SDD rules\./);
+      assert.match(reason, /§4\.1 has no parent/);
+      assert.match(reason, /\n\nADRs changed in this task share a number with another record\./);
+      assert.match(reason, /two ADRs are numbered 1: 0001-buckets\.md and ADR-1-cas\.md/);
+    });
+  });
+});
+
+// What the GitHub Action runs: check --numbers, and check --format github.
+describe('check in CI', () => {
+  const ADR_PATHS = { adrRoot: 'docs/adr', adrTemplate: 'docs/adr/0000-template.md' };
+  const record = (title) => [`# ${title}`, '', 'Status: Accepted'];
+  const adrs = {
+    'docs/adr/ADR-1-cas.md': record('ADR-1: Content-addressable storage'),
+    'docs/adr/ADR-2-queue.md': record('ADR-2: Services talk through the queue'),
+  };
+  const broken = () => ({ 'docs/sdd/SDD001-mail/README.md': readme('SDD001', 'Mail', section('4.1', 'Orphan')) });
+
+  test('--numbers reports only clashes, SDDs and ADRs alike, and needs no size limit', (t) => {
+    const config = { version: 1, paths: { sddRoot: 'docs/sdd', ...ADR_PATHS } };
+    const root = repo(
+      t,
+      {
+        ...broken(),
+        ...folderDoc('docs/sdd/SDD003-rates', readme('SDD003', 'Rates')),
+        ...folderDoc('docs/sdd/SDD003-refunds', readme('SDD003', 'Refunds')),
+        ...adrs,
+        'docs/adr/0002-retries.md': record('ADR-2: Retries'),
+        'src/a.ts': ['// SDD001§9'],
+      },
+      { config, useGit: false },
+    );
+    const r = run(root, ['check', '--numbers']);
+    assert.equal(r.status, 1, r.stderr);
+    assert.deepEqual(
+      r.stdout.split('\n').filter((l) => l.startsWith('docs/')),
+      [
+        'docs/sdd/SDD003-refunds/README.md: two SDDs are numbered SDD003: SDD003-rates and SDD003-refunds; renumber the newer one with `next SDD`',
+        'docs/adr/ADR-2-queue.md: two ADRs are numbered 2: 0002-retries.md and ADR-2-queue.md; renumber the newer one with `next ADR`',
+      ],
+    );
+    assert.match(r.stdout, /^2 errors, 0 warnings\.$/m);
+  });
+
+  test('--numbers passes docs that break other rules, and takes no ids', (t) => {
+    const config = { version: 1, paths: { sddRoot: 'docs/sdd', ...ADR_PATHS } };
+    const root = repo(t, { ...broken(), ...adrs }, { config, useGit: false });
+    const r = run(root, ['check', '--numbers']);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.equal(r.stdout, 'No two SDD docs or ADRs share a number.\n');
+    const one = run(root, ['check', '--numbers', 'SDD001']);
+    assert.equal(one.status, 1);
+    assert.match(one.stderr, /check --numbers takes no ids/);
+  });
+
+  test('--format github prints each problem as an annotation, its line and level included', (t) => {
+    const root = repo(t, { ...mailDoc(), 'src/a.ts': ['// SDD001§9 KBDOC001§1'] });
+    const r = run(root, ['check', '--format', 'github']);
+    assert.equal(r.status, 1);
+    assert.match(r.stdout, /^::error file=src\/a\.ts,line=1,title=doc-check::src\/a\.ts:1: SDD001 has no §9$/m);
+    assert.match(r.stdout, /^::warning file=src\/a\.ts,line=1,title=doc-check::src\/a\.ts:1: KBDOC001 is not checked: /m);
+    assert.match(r.stdout, /^1 error, 1 warning\.$/m);
+    assert.equal(run(root, ['check', '--format=github']).stdout, r.stdout);
+  });
+
+  test('--format takes github only', (t) => {
+    const r = run(repo(t, mailDoc(), { useGit: false }), ['check', '--format', 'xml']);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /--format takes github, not "xml"/);
+    assert.match(run(repo(t, mailDoc(), { useGit: false }), ['check', '--format']).stderr, /--format takes github, not nothing/);
+  });
+
+  test('an annotation names its file from the git top level when .skillbox/ sits below it', needsGit, (t) => {
+    const config = { version: 1, paths: ADR_PATHS };
+    const files = { ...adrs, 'docs/adr/ADR-2-retries.md': record('ADR-2: Retries') };
+    const root = repo(
+      t,
+      Object.fromEntries([['svc/.skillbox/tickets.json', JSON.stringify(config)], ...Object.entries(files).map(([p, c]) => [`svc/${p}`, c])]),
+      { config: null },
+    );
+    const r = run(path.join(root, 'svc'), ['check', '--numbers', '--format', 'github']);
+    assert.equal(r.status, 1, r.stderr);
+    assert.match(
+      r.stdout,
+      /^::error file=svc\/docs\/adr\/ADR-2-retries\.md,title=doc-check::svc\/docs\/adr\/ADR-2-retries\.md: two ADRs are numbered 2: ADR-2-queue\.md and ADR-2-retries\.md; renumber the newer one with `next ADR`$/m,
+    );
+  });
+});
+
 describe('knowledge-base pages (KBDOC)', () => {
   const BOTH = { version: 1, paths: { sddRoot: 'docs/sdd', kbRoot: 'docs/kb' }, sdd: { maxChars: 2500 }, kb: { maxChars: 2500 } };
   const KB_ONLY = { version: 1, paths: { kbRoot: 'docs/kb' }, kb: { maxChars: 2500 } };

@@ -122,6 +122,8 @@ internals and tests are documented in the plugin's
 | Command | What |
 |---|---|
 | `check [ID …]` | Every rule, including every reference to a doc anywhere in the repository |
+| `check --numbers` | Only that no two SDDs, knowledge-base pages or ADRs share a number: the clash two branches make when each takes the next number before the other merges |
+| `check --format github` | Each problem as a GitHub Actions annotation. The [doc-check action](../../../../.github/actions/doc-check/README.md) runs `check` this way in CI |
 | `fix [ID …]` | Regenerates indexes, breadcrumbs and pointers, sets heading levels, puts misplaced sections where they belong, merges back section files that fit, splits files over the limit |
 | `lint [ID …]` | Leads for the content rules, all warnings: wording that tells history, fenced code, names in backticks the code no longer has, links that point at nothing |
 | `refs --changed` | The sections the changed code cites, and the knowledge-base sections that link changed files — how the skill finds what a change may have made wrong |
@@ -141,10 +143,11 @@ what is left after it is the work for the agent: `check` lists the reference err
 content leads.
 
 The plugin also ships a **Stop hook** that runs the same rules at the end of every turn, on the doc
-folders — SDDs and knowledge-base pages — changed since `HEAD` only. It is silent when they pass; when they do not, it sends the
-problems back to the agent — the `fix` command to run, and what to repair by hand — and the turn
-continues. It never rewrites anything itself, and it lets a turn end once it has been sent back
-once. In a repository with neither `paths.sddRoot` nor `paths.kbRoot` it does nothing.
+folders — SDDs and knowledge-base pages — changed since `HEAD` only, and on the numbers of the ADRs
+changed. It is silent when they pass; when they do not, it sends the problems back to the agent —
+the `fix` command to run, and what to repair by hand — and the turn continues. It never rewrites
+anything itself, and it lets a turn end once it has been sent back once. In a repository with none
+of `paths.sddRoot`, `paths.kbRoot` and `paths.adrRoot` it does nothing.
 
 The plugin sets the hook up in Claude Code. The script answers in the end-of-turn hook format of
 Codex, Copilot CLI and Gemini CLI too, and in both of Cursor's, so it can be wired into those by
